@@ -1,12 +1,279 @@
 <!DOCTYPE html>
 <html lang="tr">
-  <head>
-    <meta charset="UTF-8" />
-    <title>Trafik Paneli</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-  </head>
-  <body class="bg-slate-950 text-white">
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trafik & E-Ticaret Simülatörü</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-4 md:p-8 font-sans">
+
+  <div class="max-w-6xl mx-auto space-y-6">
+    
+    <!-- Üst Başlık ve Kontrol -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+      <div>
+        <h1 className="text-xl font-bold text-white flex items-center gap-2">
+          <span class="w-3 h-3 bg-indigo-500 rounded-full animate-ping"></span>
+          Trafik & E-Ticaret Etkinlik Paneli
+        </h1>
+        <p class="text-xs text-slate-400 mt-1">Canlı Ziyaretçi & Piksel Simülatörü</p>
+      </div>
+
+      <button id="mainToggleBtn" onclick="toggleTraffic()" disabled class="px-6 py-3 rounded-xl font-bold text-sm tracking-wide bg-slate-800 text-slate-500 cursor-not-allowed transition-all shadow-lg">
+        ÖNCE BAĞLANIN
+      </button>
+    </div>
+
+    <!-- Ayarlar ve Harita Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      
+      <!-- Sol Panel: Ayarlar -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Hedef Ayarları</h2>
+
+        <!-- URL Input -->
+        <div class="space-y-2">
+          <label class="text-xs text-slate-300">Hedef Web Sayfası URL</label>
+          <div class="flex gap-2">
+            <input type="url" id="targetUrl" value="https://example-store.com/product/101" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+            <button onclick="testConnection()" id="connectBtn" class="bg-indigo-600 hover:bg-indigo-500 text-xs px-4 py-2 rounded-xl text-white font-semibold">Bağlan</button>
+          </div>
+        </div>
+
+        <!-- Ülke Seçimi -->
+        <div class="space-y-2">
+          <label class="text-xs text-slate-300">Trafik Çıkış Ülkesi</label>
+          <select id="countrySelect" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="TR">🇹🇷 Türkiye (Rastgele İller)</option>
+            <option value="DE">🇩🇪 Almanya</option>
+            <option value="US">🇺🇸 Amerika Birleşik Devletleri</option>
+          </select>
+        </div>
+
+        <!-- Trafik Hızı -->
+        <div class="space-y-2">
+          <div class="flex justify-between text-xs">
+            <span class="text-slate-300">Dakikalık Trafik Hızı</span>
+            <span id="rateLabel" class="font-mono text-indigo-400 font-bold">120 req/dk</span>
+          </div>
+          <input type="range" id="rateSlider" min="10" max="1000" step="10" value="120" oninput="updateRate(this.value)" class="w-full accent-indigo-500 bg-slate-800 rounded-lg cursor-pointer">
+        </div>
+
+        <!-- Etkinlikler -->
+        <div class="space-y-2 border-t border-slate-800 pt-4">
+          <label class="text-xs text-slate-300">Tetiklenecek Etkinlikler</label>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <label class="flex items-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800">
+              <input type="checkbox" id="evtPageView" checked class="accent-indigo-500"> PageView
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800">
+              <input type="checkbox" id="evtViewContent" checked class="accent-indigo-500"> ViewContent
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800">
+              <input type="checkbox" id="evtAddToCart" checked class="accent-indigo-500"> AddToCart
+            </label>
+            <label class="flex items-center gap-2 bg-slate-950 p-2 rounded-lg border border-slate-800">
+              <input type="checkbox" id="evtCheckout" class="accent-indigo-500"> Checkout
+            </label>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Sağ Panel: Harita ve Metrikler -->
+      <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Canlı Düğüm Haritası</h2>
+          <span class="text-xs bg-slate-800 px-3 py-1 rounded-full text-indigo-400 font-mono" id="statusBadge">Durum: Hazır Değil</span>
+        </div>
+
+        <!-- Görsel Harita Alanı -->
+        <div id="mapContainer" class="relative w-full h-56 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden flex items-center justify-center">
+          <div class="absolute inset-0 opacity-20 bg-[radial-gradient(#3b82f6_1px,transparent_1px)] [background-size:16px_16px]"></div>
+          
+          <div id="mapLabel" class="text-slate-800 font-bold text-5xl tracking-widest select-none">TÜRKİYE</div>
+
+          <!-- Hedef Sunucu -->
+          <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+            <div class="w-4 h-4 bg-indigo-500 rounded-full animate-ping absolute"></div>
+            <div class="w-4 h-4 bg-indigo-400 rounded-full border-2 border-white relative z-10"></div>
+            <span class="text-[10px] bg-slate-900 text-indigo-300 px-2 py-0.5 rounded border border-indigo-500/30 mt-1">Sunucu</span>
+          </div>
+
+          <!-- Canlı Işıklar Buraya Eklenecek -->
+          <div id="pingArea" class="absolute inset-0 pointer-events-none"></div>
+        </div>
+
+        <!-- Sayaç Kartları -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-center">
+            <p class="text-[10px] text-slate-400 uppercase">Page View</p>
+            <p id="cntPageView" class="text-lg font-bold font-mono text-indigo-400">0</p>
+          </div>
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-center">
+            <p class="text-[10px] text-slate-400 uppercase">View Content</p>
+            <p id="cntViewContent" class="text-lg font-bold font-mono text-blue-400">0</p>
+          </div>
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-center">
+            <p class="text-[10px] text-slate-400 uppercase">Add To Cart</p>
+            <p id="cntAddToCart" class="text-lg font-bold font-mono text-emerald-400">0</p>
+          </div>
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-center">
+            <p class="text-[10px] text-slate-400 uppercase">Checkout</p>
+            <p id="cntCheckout" class="text-lg font-bold font-mono text-amber-400">0</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Canlı Log Ekranı -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Canlı Etkinlik Log Akışı</h2>
+        <span class="text-xs text-slate-500 font-mono">Toplam İstek: <span id="cntTotal">0</span></span>
+      </div>
+
+      <div id="logConsole" class="h-44 bg-slate-950 rounded-xl p-4 font-mono text-xs overflow-y-auto space-y-2 border border-slate-800 text-slate-400">
+        <div class="text-slate-600 italic">Bağlan butonuna basıp adresi doğrulayın...</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const CITIES = {
+      TR: ['İstanbul/Kadıköy', 'İstanbul/Beşiktaş', 'Ankara/Çankaya', 'İzmir/Konak', 'Bursa/Nilüfer', 'Antalya/Muratpaşa'],
+      DE: ['Berlin', 'Münih', 'Frankfurt', 'Hamburg'],
+      US: ['New York', 'Los Angeles', 'Chicago', 'Austin']
+    };
+
+    let isRunning = false;
+    let isReady = false;
+    let timer = null;
+    let rate = 120;
+    
+    let stats = { pageView: 0, viewContent: 0, addToCart: 0, checkout: 0, total: 0 };
+
+    function updateRate(val) {
+      rate = val;
+      document.getElementById('rateLabel').innerText = val + ' req/dk';
+      if (isRunning) {
+        stopTraffic();
+        startTraffic();
+      }
+    }
+
+    function testConnection() {
+      const btn = document.getElementById('connectBtn');
+      btn.innerText = 'Kontrol ediliyor...';
+      btn.disabled = true;
+
+      setTimeout(() => {
+        isReady = true;
+        btn.innerText = 'Bağlandı';
+        btn.className = 'bg-emerald-600 text-xs px-4 py-2 rounded-xl text-white font-semibold';
+        
+        const mainBtn = document.getElementById('mainToggleBtn');
+        mainBtn.disabled = false;
+        mainBtn.innerText = 'TRAFİK GÖNDER';
+        mainBtn.className = 'px-6 py-3 rounded-xl font-bold text-sm tracking-wide bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg cursor-pointer';
+        
+        document.getElementById('statusBadge').innerText = 'Durum: Hazır';
+        document.getElementById('statusBadge').className = 'text-xs bg-emerald-950 text-emerald-400 border border-emerald-800 px-3 py-1 rounded-full font-mono';
+      }, 1000);
+    }
+
+    function toggleTraffic() {
+      if (!isReady) return;
+      if (isRunning) {
+        stopTraffic();
+      } else {
+        startTraffic();
+      }
+    }
+
+    function startTraffic() {
+      isRunning = true;
+      const mainBtn = document.getElementById('mainToggleBtn');
+      mainBtn.innerText = 'TRAFİĞİ DURDUR';
+      mainBtn.className = 'px-6 py-3 rounded-xl font-bold text-sm tracking-wide bg-rose-600 hover:bg-rose-500 text-white shadow-lg animate-pulse cursor-pointer';
+
+      const intervalMs = Math.max(200, Math.floor((60 / rate) * 1000));
+      timer = setInterval(generateEvent, intervalMs);
+    }
+
+    function stopTraffic() {
+      isRunning = false;
+      clearInterval(timer);
+      const mainBtn = document.getElementById('mainToggleBtn');
+      mainBtn.innerText = 'TRAFİK GÖNDER';
+      mainBtn.className = 'px-6 py-3 rounded-xl font-bold text-sm tracking-wide bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg cursor-pointer';
+    }
+
+    function generateEvent() {
+      const country = document.getElementById('countrySelect').value;
+      const cityList = CITIES[country] || CITIES.TR;
+      const randomCity = cityList[Math.floor(Math.random() * cityList.length)];
+
+      const activeEvents = [];
+      if (document.getElementById('evtPageView').checked) activeEvents.push('pageView');
+      if (document.getElementById('evtViewContent').checked) activeEvents.push('viewContent');
+      if (document.getElementById('evtAddToCart').checked) activeEvents.push('addToCart');
+      if (document.getElementById('evtCheckout').checked) activeEvents.push('checkout');
+
+      if (activeEvents.length === 0) return;
+
+      const chosen = activeEvents[Math.floor(Math.random() * activeEvents.length)];
+      stats[chosen]++;
+      stats.total++;
+
+      // Sayaç Güncelle
+      document.getElementById('cntPageView').innerText = stats.pageView;
+      document.getElementById('cntViewContent').innerText = stats.viewContent;
+      document.getElementById('cntAddToCart').innerText = stats.addToCart;
+      document.getElementById('cntCheckout').innerText = stats.checkout;
+      document.getElementById('cntTotal').innerText = stats.total;
+
+      // Log Ekle
+      const ip = `185.${Math.floor(Math.random()*150)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}`;
+      const time = new Date().toLocaleTimeString('tr-TR');
+      
+      const logConsole = document.getElementById('logConsole');
+      const logRow = document.createElement('div');
+      logRow.className = 'flex items-center gap-2 text-slate-300 animate-fade-in';
+      logRow.innerHTML = `
+        <span class="text-slate-500">[${time}]</span>
+        <span class="text-emerald-400 font-bold">[200 OK]</span>
+        <span class="text-slate-400">${ip}</span>
+        <span class="text-indigo-300">(${randomCity})</span>
+        <span class="text-slate-500">➔</span>
+        <span class="text-amber-300 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/20">event: ${chosen}</span>
+      `;
+      logConsole.insertBefore(logRow, logConsole.firstChild);
+
+      if (logConsole.children.length > 30) {
+        logConsole.removeChild(logConsole.lastChild);
+      }
+
+      // Haritada Işık Yak
+      spawnPing();
+    }
+
+    function spawnPing() {
+      const area = document.getElementById('pingArea');
+      const ping = document.createElement('div');
+      const top = Math.floor(Math.random() * 80 + 10);
+      const left = Math.floor(Math.random() * 80 + 10);
+
+      ping.className = 'absolute w-3 h-3 bg-emerald-400 rounded-full animate-ping';
+      ping.style.top = top + '%';
+      ping.style.left = left + '%';
+
+      area.appendChild(ping);
+      setTimeout(() => ping.remove(), 1000);
+    }
+  </script>
+</body>
 </html>
